@@ -1,0 +1,104 @@
+# 集群拓扑：
+# - 3 个核心投票副本：node1(:8001)、node2(:8002)、node3(:8003)，Quorum = 2
+# - 1 个扩容迁移实验新副本：node4(:8004)，初始为 SYNCING 状态不参与投票
+# - 1 个外部网络故障模拟器（非银行系统组件，仅用于实验/录屏）：net-sim(:9000)
+
+services:
+  net-sim:
+    build: .
+    container_name: bank-net-sim
+    command: ["python", "-m", "bank.net_sim"]
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "9000"
+      NODE_MAP: "node1=http://node1:8000,node2=http://node2:8000,node3=http://node3:8000,node4=http://node4:8000"
+    ports:
+      - "9000:9000"
+    networks:
+      - bank_net
+
+  node1:
+    build: .
+    container_name: bank-node1
+    depends_on: [net-sim]
+    environment:
+      NODE_ID: "node1"
+      VOTERS: "node1,node2,node3"
+      PEERS: "node1=http://node1:8000,node2=http://node2:8000,node3=http://node3:8000,node4=http://node4:8000"
+      NET_SIM_URL: "http://net-sim:9000"
+      DATA_DIR: "/data"
+      IS_NEW_NODE: "0"
+      QUORUM: "2"
+    ports:
+      - "8001:8000"
+    volumes:
+      - node1_data:/data
+    networks:
+      - bank_net
+
+  node2:
+    build: .
+    container_name: bank-node2
+    depends_on: [net-sim]
+    environment:
+      NODE_ID: "node2"
+      VOTERS: "node1,node2,node3"
+      PEERS: "node1=http://node1:8000,node2=http://node2:8000,node3=http://node3:8000,node4=http://node4:8000"
+      NET_SIM_URL: "http://net-sim:9000"
+      DATA_DIR: "/data"
+      IS_NEW_NODE: "0"
+      QUORUM: "2"
+    ports:
+      - "8002:8000"
+    volumes:
+      - node2_data:/data
+    networks:
+      - bank_net
+
+  node3:
+    build: .
+    container_name: bank-node3
+    depends_on: [net-sim]
+    environment:
+      NODE_ID: "node3"
+      VOTERS: "node1,node2,node3"
+      PEERS: "node1=http://node1:8000,node2=http://node2:8000,node3=http://node3:8000,node4=http://node4:8000"
+      NET_SIM_URL: "http://net-sim:9000"
+      DATA_DIR: "/data"
+      IS_NEW_NODE: "0"
+      QUORUM: "2"
+    ports:
+      - "8003:8000"
+    volumes:
+      - node3_data:/data
+    networks:
+      - bank_net
+
+  node4:
+    build: .
+    container_name: bank-node4
+    depends_on: [net-sim]
+    environment:
+      NODE_ID: "node4"
+      VOTERS: "node1,node2,node3"
+      PEERS: "node1=http://node1:8000,node2=http://node2:8000,node3=http://node3:8000,node4=http://node4:8000"
+      NET_SIM_URL: "http://net-sim:9000"
+      DATA_DIR: "/data"
+      IS_NEW_NODE: "1"
+      QUORUM: "2"
+    ports:
+      - "8004:8000"
+    volumes:
+      - node4_data:/data
+    networks:
+      - bank_net
+
+networks:
+  bank_net:
+    driver: bridge
+
+volumes:
+  node1_data:
+  node2_data:
+  node3_data:
+  node4_data:

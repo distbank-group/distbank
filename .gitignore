@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.local_data/
+*.tmp
+*.log
+~$*
+微信图片_*.jpg
+*.zip
+HANDOFF.md
+DistBank_汇报PPT.pptx
+DistBank_汇报PPT_优化版.pptx
+docs/02_*.md
+docs/03_*.md
+docs/04_*.md
+docs/05_*.md
+docs/06_*.md

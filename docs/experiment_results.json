@@ -1,0 +1,288 @@
+{
+  "mode": "local",
+  "time": "2026-12-07 00:37:15",
+  "passed": 13,
+  "total": 13,
+  "seconds": 68.43,
+  "results": [
+    {
+      "name": "topic1_crash",
+      "passed": true,
+      "old_leader": "node2",
+      "new_leader": "node1",
+      "term_change": [
+        1,
+        2
+      ],
+      "cluster": {
+        "node1": {
+          "role": "LEADER",
+          "term": 2,
+          "commit": 7,
+          "applied": 7,
+          "total_balance": 3000
+        },
+        "node2": {
+          "role": "FOLLOWER",
+          "term": 2,
+          "commit": 7,
+          "applied": 7,
+          "total_balance": 3000
+        },
+        "node3": {
+          "role": "FOLLOWER",
+          "term": 2,
+          "commit": 7,
+          "applied": 7,
+          "total_balance": 3000
+        }
+      }
+    },
+    {
+      "name": "topic2_partition_dup3",
+      "passed": true,
+      "old_leader": "node3",
+      "new_leader": "node1",
+      "minority_codes": [
+        503,
+        503
+      ],
+      "balances": {
+        "alice": 800,
+        "bob": 1150,
+        "charlie": 1050
+      }
+    },
+    {
+      "name": "topic3_delay_10s",
+      "passed": true,
+      "fast_code": 200,
+      "delayed": {
+        "code": 409,
+        "elapsed_s": 10.05
+      },
+      "final_balance": 600
+    },
+    {
+      "name": "topic4_restart_mem",
+      "passed": true,
+      "recovered_leader": "node1",
+      "retry_replayed": true,
+      "cluster": {
+        "node1": {
+          "role": "LEADER",
+          "term": 2,
+          "commit": 8,
+          "applied": 8,
+          "total_balance": 3000
+        },
+        "node2": {
+          "role": "FOLLOWER",
+          "term": 2,
+          "commit": 8,
+          "applied": 8,
+          "total_balance": 3000
+        },
+        "node3": {
+          "role": "FOLLOWER",
+          "term": 2,
+          "commit": 8,
+          "applied": 8,
+          "total_balance": 3000
+        }
+      }
+    },
+    {
+      "name": "topic5_migration_crash",
+      "passed": true,
+      "failed_at_chunk": 1,
+      "cleaned_staging": true,
+      "rejected_dirty_read": 503,
+      "final_total": 4000
+    },
+    {
+      "name": "topic6_hotspot_50pct",
+      "passed": true,
+      "read_without_coalesce": {
+        "reads": 80,
+        "confirm_rpcs": 80,
+        "rps": 154.4,
+        "avg_ms": 25.64
+      },
+      "read_with_coalesce": {
+        "reads": 80,
+        "confirm_rpcs": 22,
+        "rps": 129.4,
+        "avg_ms": 32.14
+      },
+      "write_isolation": {
+        "hot_ok": 51,
+        "hot_429": 9,
+        "cold_ok": 60,
+        "cold_429": 0,
+        "detected_hot": [
+          "hot_merchant"
+        ]
+      },
+      "total_balance_conserved": true
+    },
+    {
+      "name": "topic7_cas",
+      "passed": true,
+      "winner": {
+        "client": "Client-A",
+        "index": 5,
+        "lamport": 55
+      },
+      "loser": {
+        "client": "Client-B",
+        "index": 6,
+        "lamport": 65
+      },
+      "trace_tail": [
+        {
+          "event_id": "node1-L47-a1b3",
+          "node": "node1",
+          "lamport": 47,
+          "wall_ts": 1796575014.31,
+          "term": 1,
+          "index": 5,
+          "action": "WRITE_RECV",
+          "caused_by": "Client-A-L46-6685",
+          "request_id": "t7-Client-A",
+          "outcome": "OK",
+          "detail": {
+            "op": "CAS"
+          }
+        },
+        {
+          "event_id": "node1-L55-3741",
+          "node": "node1",
+          "lamport": 55,
+          "wall_ts": 1796575014.315,
+          "term": 1,
+          "index": 5,
+          "action": "WRITE_COMMIT",
+          "caused_by": "node1-L47-a1b3",
+          "request_id": "t7-Client-A",
+          "outcome": "OK",
+          "detail": {
+            "acked_nodes": [
+              "node1",
+              "node2"
+            ],
+            "replayed": false
+          }
+        },
+        {
+          "event_id": "node1-L56-88b9",
+          "node": "node1",
+          "lamport": 56,
+          "wall_ts": 1796575014.315,
+          "term": 1,
+          "index": 6,
+          "action": "WRITE_RECV",
+          "caused_by": "Client-B-L1-0718",
+          "request_id": "t7-Client-B",
+          "outcome": "OK",
+          "detail": {
+            "op": "CAS"
+          }
+        },
+        {
+          "event_id": "node1-L65-cffc",
+          "node": "node1",
+          "lamport": 65,
+          "wall_ts": 1796575014.331,
+          "term": 1,
+          "index": 6,
+          "action": "WRITE_COMMIT",
+          "caused_by": "node1-L56-88b9",
+          "request_id": "t7-Client-B",
+          "outcome": "VERSION_CONFLICT",
+          "detail": {
+            "acked_nodes": [
+              "node1",
+              "node2"
+            ],
+            "replayed": false
+          }
+        },
+        {
+          "event_id": "node1-L74-eae8",
+          "node": "node1",
+          "lamport": 74,
+          "wall_ts": 1796575014.417,
+          "term": 1,
+          "index": 6,
+          "action": "READ_LINEARIZABLE",
+          "caused_by": null,
+          "request_id": null,
+          "outcome": "OK",
+          "detail": {
+            "account_id": "alice",
+            "confirmed": [
+              "node1",
+              "node3"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "topic8_clock_back",
+      "passed": true,
+      "wall_jump": [
+        1796575016.858,
+        1796574956.909
+      ],
+      "lamport": [
+        52,
+        68,
+        85
+      ],
+      "failover_s": 1.16
+    },
+    {
+      "name": "topic9_resp_lost",
+      "passed": true,
+      "client_err": "RemoteDisconnected: Remote end closed connection without response",
+      "server_had_committed_200": true,
+      "retry_replayed": true,
+      "tamper_rejected_409": true,
+      "balances": {
+        "alice": 700,
+        "bob": 1300
+      }
+    },
+    {
+      "name": "qa1_del_version",
+      "passed": true,
+      "balances_after_two_v1": [
+        600,
+        200
+      ]
+    },
+    {
+      "name": "qa3_stale_read",
+      "passed": true,
+      "safe_code": 503,
+      "stale_balance": 1000,
+      "latest_balance": 400
+    },
+    {
+      "name": "qa4_quorum_1",
+      "passed": true,
+      "both_200": true,
+      "bob_after_heal": 1000,
+      "charlie_after_heal": 1800
+    },
+    {
+      "name": "qa5_wall_lww",
+      "passed": true,
+      "before": 200,
+      "after_rollback": 409,
+      "error": "WALL_CLOCK_STALE_REJECTED"
+    }
+  ]
+}

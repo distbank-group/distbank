@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>DistBank · 分布式银行余额服务可视化实验台</title>
+<style>
+  :root {
+    --bg: #f3f6f4;
+    --card: #ffffff;
+    --border: #d9e2dc;
+    --ink: #16231d;
+    --muted: #5a6d63;
+    --brand: #114b38;
+    --brand-soft: #e6f2ed;
+    --blue: #1d4ed8;
+    --blue-soft: #e8f0fe;
+    --amber: #b45309;
+    --amber-soft: #fef3c7;
+    --red: #c81e1e;
+    --red-soft: #fde8e8;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 13.5px; line-height: 1.45;
+  }
+  header {
+    background: var(--brand); color: #fff; padding: 11px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    box-shadow: 0 2px 8px rgba(17,75,56,.18);
+  }
+  .brand-title { font-size: 17px; font-weight: 700; letter-spacing: .3px; display: flex; align-items: center; gap: 10px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px;
+    border-radius: 999px; font-size: 12px; font-weight: 600;
+  }
+  .pill-mode { background: rgba(255,255,255,.16); color: #e6f7ef; }
+  .pill-ok { background: #dcfce7; color: #14532d; }
+  .pill-bad { background: #fee2e2; color: #991b1b; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.65} }
+
+  .hdr-actions { display: flex; gap: 8px; align-items: center; }
+  button {
+    cursor: pointer; border: 1px solid var(--border); background: #fff; color: var(--ink);
+    padding: 5px 11px; border-radius: 7px; font-size: 12.5px; font-weight: 600; transition: .12s;
+  }
+  button:hover { background: #eef3f0; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .btn-primary:hover { background: #0c392a; }
+  .btn-danger { background: var(--red-soft); color: var(--red); border-color: #f8b4b4; }
+  .btn-danger:hover { background: #fbd5d5; }
+  .btn-warn { background: var(--amber-soft); color: var(--amber); border-color: #fcd34d; }
+  .btn-hdr { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.28); }
+  .btn-hdr:hover { background: rgba(255,255,255,.24); }
+  .btn-sm { padding: 3px 8px; font-size: 12px; }
+
+  .wrap { max-width: 1480px; margin: 14px auto; padding: 0 16px 24px; }
+
+  /* Top 4 Replica Cards */
+  .replicas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; margin-bottom: 14px; }
+  .rcard {
+    background: var(--card); border: 1.5px solid var(--border); border-radius: var(--radius);
+    padding: 10px 12px; position: relative; transition: .15s;
+  }
+  .rcard.leader { border-color: #16a34a; box-shadow: 0 2px 10px rgba(22,163,74,.10); }
+  .rcard.down { background: #fcf6f6; border-color: #fca5a5; opacity: .88; }
+  .rcard.syncing { border-color: #f59e0b; background: #fffdf7; }
+  .rcard-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .rname { font-weight: 700; font-size: 14.5px; }
+  .rport { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .badge { padding: 2px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 700; }
+  .b-leader { background: #dcfce7; color: #14532d; }
+  .b-follower { background: var(--blue-soft); color: var(--blue); }
+  .b-syncing { background: var(--amber-soft); color: var(--amber); }
+  .b-down { background: var(--red-soft); color: var(--red); }
+  .rmeta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+  .rbal { font-family: Consolas, monospace; font-size: 12px; background: #f8faf9; border-radius: 6px; padding: 5px 7px; margin-bottom: 7px; min-height: 46px; display: flex; align-items: center; }
+  .rbtns { display: flex; gap: 5px; flex-wrap: wrap; }
+  .skew-tag { background: var(--red-soft); color: var(--red); padding: 0 5px; border-radius: 4px; font-weight: 700; }
+
+  /* Main 2-column grid */
+  .main-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; align-items: start; }
+  .panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 13px 14px;
+  }
+  .panel-title { font-weight: 700; font-size: 15px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+
+  /* Dual Client Panels */
+  .clients-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .cbox {
+    border: 1.5px solid var(--border); border-radius: 10px; padding: 11px; background: #fbfdfc;
+  }
+  .cbox.ca { border-top: 4px solid var(--brand); }
+  .cbox.cb { border-top: 4px solid var(--blue); }
+  .chead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .ctitle { font-weight: 700; font-size: 14px; }
+  .row { display: flex; gap: 6px; align-items: center; margin-bottom: 7px; flex-wrap: wrap; }
+  select, input[type="text"], input[type="number"] {
+    border: 1px solid var(--border); border-radius: 6px; padding: 4px 7px; font-size: 12.5px; background: #fff; color: var(--ink);
+  }
+  .bal-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 9px; }
+  .bal-item {
+    background: #fff; border: 1px solid var(--border); border-radius: 7px; padding: 6px 7px; text-align: center;
+  }
+  .bal-name { font-size: 11.5px; color: var(--muted); }
+  .bal-val { font-size: 15px; font-weight: 700; color: var(--brand); font-family: Consolas, monospace; }
+  .bal-ver { font-size: 11px; color: var(--muted); }
+  .sec-sub { font-size: 12px; font-weight: 700; color: var(--muted); margin: 8px 0 5px; border-top: 1px dashed var(--border); padding-top: 7px; }
+  .receipt {
+    margin-top: 8px; padding: 7px 9px; border-radius: 7px; font-family: Consolas, monospace; font-size: 11.8px;
+    background: #f4f7f5; border: 1px solid var(--border); white-space: pre-wrap; word-break: break-all; min-height: 46px;
+  }
+  .receipt.ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+  .receipt.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+  .receipt.err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+
+  /* Tabs */
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 11px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .tab { padding: 5px 10px; border-radius: 7px; font-size: 12.5px; border: 1px solid var(--border); background: #f8faf9; }
+  .tab.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .tab-danger { color: var(--red); border-color: #f8b4b4; }
+  .tab-danger.active { background: var(--red); color: #fff; border-color: var(--red); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .box-group { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; background: #fbfdfc; }
+  .box-group h4 { margin: 0 0 7px; font-size: 13px; color: var(--ink); }
+  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 7px; }
+
+  /* Message Queue */
+  .msg-list { max-height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .msg-row {
+    border: 1px solid var(--border); border-left: 4px solid var(--brand); border-radius: 6px;
+    padding: 6px 9px; background: #fff; font-size: 12px;
+  }
+  .msg-row.f-PARTITION_DROP, .msg-row.f-RESP_DROPPED, .msg-row.f-UPSTREAM_ERR { border-left-color: var(--red); background: #fffafa; }
+  .msg-row.f-DUPLICATED { border-left-color: var(--blue); background: #f8fbff; }
+  .msg-row.f-DELAYED { border-left-color: var(--amber); background: #fffdf5; }
+  .msg-top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 2px; }
+  .msg-sub { color: var(--muted); font-family: Consolas, monospace; font-size: 11.5px; }
+
+  /* Migration progress */
+  .prog-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 10px; }
+  .prog-seg { height: 22px; border-radius: 5px; background: #e5ece8; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+  .prog-seg.done { background: #16a34a; color: #fff; }
+
+  /* Unsafe switch cards */
+  .sw-card {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    border: 1px solid #f8b4b4; background: #fff8f8; border-radius: 8px; padding: 9px 11px; margin-bottom: 8px;
+  }
+  .sw-card.on { background: #fde8e8; border-color: var(--red); }
+  .mono-out {
+    background: #f8faf9; border: 1px solid var(--border); border-radius: 7px; padding: 8px;
+    font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; max-height: 260px; overflow-y: auto; margin-top: 8px;
+  }
+  @media (max-width: 1120px) {
+    .replicas { grid-template-columns: repeat(2, 1fr); }
+    .main-grid, .clients-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-title">
+    <span>DistBank · 分布式银行余额服务可视化实验台</span>
+    <span id="modePill" class="pill pill-mode">连接中...</span>
+    <span id="consPill" class="pill pill-ok">全行总额守恒检查中</span>
+  </div>
+  <div class="hdr-actions">
+    <span id="faultBanner" class="pill pill-warn" style="display:none;background:#fef3c7;color:#92400e;">已注入故障</span>
+    <button class="btn-hdr" onclick="resetFaults()">清空网络故障</button>
+    <button class="btn-hdr" onclick="resetCluster()">一键复位集群</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- Row 1: 3 Core Replicas + 1 Migration Replica -->
+  <div class="replicas" id="replicaRow"></div>
+
+  <!-- Row 2: Left Dual Clients + Right 6-Tab Experiment Console -->
+  <div class="main-grid">
+    <div class="panel">
+      <div class="panel-title">
+        <span>双客户端银行入口（Client-A 手机银行 / Client-B 网银端）</span>
+        <span id="quorumHint" style="font-size:12px;font-weight:400;color:var(--muted)">金额单位：元(整型) · 写入经 Raft Quorum=2</span>
+      </div>
+      <div class="clients-grid">
+        <!-- Client-A -->
+        <div class="cbox ca">
+          <div class="chead">
+            <span class="ctitle">📱 Client-A（手机银行）</span>
+            <button class="btn-sm" onclick="refreshClient('Client-A')">刷新余额</button>
+          </div>
+          <div class="row">
+            <label>连接：</label>
+            <select id="ca-target">
+              <option value="auto">自动找主节点</option>
+              <option value="node1">直连 node1</option>
+              <option value="node2">直连 node2</option>
+              <option value="node3">直连 node3</option>
+              <option value="node4">直连 node4</option>
+            </select>
+            <select id="ca-mode">
+              <option value="linearizable">线性一致读</option>
+              <option value="local">本地读(可能旧值)</option>
+            </select>
+          </div>
+          <div class="bal-list" id="ca-bals"></div>
+
+          <div class="sec-sub">幂等转账（POST /transfer）</div>
+          <div class="row">
+            <select id="ca-from"><option>alice</option><option>bob</option><option>charlie</option></select>
+            <span>→</span>
+            <select id="ca-to"><option>bob</option><option>alice</option><option>charlie</option></select>
+            <span>¥</span>
+            <input id="ca-amt" type="number" value="200" style="width:66px" />
+          </div>
+          <div class="row">
+            <input id="ca-reqid" type="text" placeholder="request_id" style="width:128px" />
+            <button class="btn-sm" onclick="genReqId('ca')">新ID</button>
+            <button class="btn-primary btn-sm" onclick="doTransfer('Client-A','ca',false)">发起转账</button>
+          </div>
+          <div class="row">
+            <button class="btn-sm" onclick="doTransfer('Client-A','ca',true)">重发原请求(同ID)</button>
+            <button class="btn-warn btn-sm" onclick="doTamperRetry('Client-A','ca')">同ID篡改金额(409)</button>
+          </div>
+
+          <div class="sec-sub">CAS 版本条件更新（POST /cas）</div>
+          <div class="row">
+            <select id="ca-cas-acct"><option>alice</option><option>bob</option><option>charlie</option></select>
+            <span>预期v</span><input id="ca-cas-ver" type="number" value="1" style="width:48px" />
+            <span>变动</span><input id="ca-cas-delta" type="number" value="-600" style="width:66px" />
+            <button class="btn-sm btn-primary" onclick="doCas('Client-A','ca')">执行CAS</button>
+          </div>
+          <div id="ca-receipt" class="receipt">等待操作...</div>
+        </div>
+
+        <!-- Client-B -->
+        <div class="cbox cb">
+          <div class="chead">
+            <span class="ctitle">💻 Client-B（网银端）</span>
+            <button class="btn-sm" onclick="refreshClient('Client-B')">刷新余额</button>
+          </div>
+          <div class="row">
+            <label>连接：</label>
+            <select id="cb-target">
+              <option value="auto">自动找主节点</option>
+              <option value="node1">直连 node1</option>
+              <option value="node2">直连 node2</option>
+              <option value="node3">直连 node3</option>
+              <option value="node4">直连 node4</option>
+            </select>
+            <select id="cb-mode">
+              <option value="linearizable">线性一致读</option>
+              <option value="local">本地读(可能旧值)</option>
+            </select>
+          </div>
+          <div class="bal-list" id="cb-bals"></div>
+
+          <div class="sec-sub">幂等转账（POST /transfer）</div>
+          <div class="row">
+            <select id="cb-from"><option>bob</option><option>alice</option><option>charlie</option></select>
+            <span>→</span>
+            <select id="cb-to"><option>charlie</option><option>alice</option><option>bob</option></select>
+            <span>¥</span>
+            <input id="cb-amt" type="number" value="150" style="width:66px" />
+          </div>
+          <div class="row">
+            <input id="cb-reqid" type="text" placeholder="request_id" style="width:128px" />
+            <button class="btn-sm" onclick="genReqId('cb')">新ID</button>
+            <button class="btn-primary btn-sm" onclick="doTransfer('Client-B','cb',false)">发起转账</button>
+          </div>
+          <div class="row">
+            <button class="btn-sm" onclick="doTransfer('Client-B','cb',true)">重发原请求(同ID)</button>
+            <button class="btn-warn btn-sm" onclick="doTamperRetry('Client-B','cb')">同ID篡改金额(409)</button>
+          </div>
+
+          <div class="sec-sub">CAS 版本条件更新（POST /cas）</div>
+          <div class="row">
+            <select id="cb-cas-acct"><option>alice</option><option>bob</option><option>charlie</option></select>
+            <span>预期v</span><input id="cb-cas-ver" type="number" value="1" style="width:48px" />
+            <span>变动</span><input id="cb-cas-delta" type="number" value="-600" style="width:66px" />
+            <button class="btn-sm btn-primary" onclick="doCas('Client-B','cb')">执行CAS</button>
+          </div>
+          <div id="cb-receipt" class="receipt">等待操作...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: 6-Tab Experiment Workbench -->
+    <div class="panel">
+      <div class="tabs">
+        <button class="tab active" onclick="openTab('t-faults',this)">节点与网络故障</button>
+        <button class="tab" onclick="openTab('t-msgs',this)">消息怎么走 <span id="msgBadge" style="opacity:.8"></span></button>
+        <button class="tab" onclick="openTab('t-cas',this)">并发 CAS</button>
+        <button class="tab" onclick="openTab('t-mig',this)">分步迁移 node4</button>
+        <button class="tab" onclick="openTab('t-hot',this)">50% 热点压测</button>
+        <button class="tab tab-danger" onclick="openTab('t-qa',this)">反面对比开关</button>
+      </div>
+
+      <!-- Tab 1: Node & Network Faults -->
+      <div id="t-faults" class="tab-pane active">
+        <div class="box-group">
+          <h4>1. 宕机、全集群重启（Topic 1 & Topic 4）</h4>
+          <div class="hint">可直接点上方任意副本卡片的「停机/重启/隔离」，或一键强杀 3 个核心副本清空全部内存再重启验证 WAL 恢复：</div>
+          <button class="btn-danger" onclick="restartAllVoters()">⚡ 强杀全部 3 核心副本并重启 (Topic 4)</button>
+          <div id="restartOut" class="hint" style="margin-top:6px;color:var(--brand);font-weight:600"></div>
+        </div>
+
+        <div class="box-group">
+          <h4>2. 网络投递故障武装（Topic 2 / Topic 3 / Topic 9）</h4>
+          <div class="hint">点击武装后，下一次从左侧客户端发出的对应请求将触发故障（并在「消息怎么走」保留实机送达证据）：</div>
+          <div class="row">
+            <button class="btn-warn" onclick="armFault('dup3')">武装：下次转账重复发 3 份 (Topic 2)</button>
+            <button class="btn-danger" onclick="armFault('drop_response')">武装：下次转账写盘后丢响应 (Topic 9)</button>
+          </div>
+          <div class="row">
+            <button class="btn-warn" onclick="armFault('delay10')">武装：下次 CAS 延迟 10 秒 (Topic 3)</button>
+            <button class="btn-primary" onclick="runDelay10Demo()">▶ 一键演示 10 秒延迟乱序 (Topic 3)</button>
+          </div>
+          <div id="faultOut" class="mono-out" style="display:none"></div>
+        </div>
+
+        <div class="box-group">
+          <h4>3. 系统时间回拨一分钟（Topic 8）</h4>
+          <div class="row">
+            <select id="clk-node">
+              <option value="all">全部 3 核心副本</option>
+              <option value="node1">仅 node1</option>
+              <option value="node2">仅 node2</option>
+              <option value="node3">仅 node3</option>
+            </select>
+            <input id="clk-off" type="number" value="-60" style="width:74px" /> 秒
+            <button class="btn-warn" onclick="setClock()">设置时钟偏移</button>
+            <button onclick="setClock(0)">恢复正常</button>
+          </div>
+          <div class="hint">观察上方卡片的节点时钟倒退 60s，但转账、选主超时（单调时钟）和 Lamport 逻辑时钟完全不受影响。</div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Live Message Queue -->
+      <div id="t-msgs" class="tab-pane">
+        <div class="row" style="justify-content:space-between">
+          <span class="hint" style="margin:0">展示真实经由网络模拟器的每条关键消息（已自动过滤常规空心跳，保留同步/重复 3 份/延迟 10s/丢响应/分区丢弃证据）：</span>
+          <div>
+            <button class="btn-sm" onclick="loadTrace()">查看主节点 Happens-Before 因果链</button>
+            <button class="btn-sm" onclick="clearMsgs()">清空流水</button>
+          </div>
+        </div>
+        <div id="traceBox" class="mono-out" style="display:none;margin-bottom:8px"></div>
+        <div class="msg-list" id="msgList"></div>
+      </div>
+
+      <!-- Tab 3: Concurrent CAS -->
+      <div id="t-cas" class="tab-pane">
+        <div class="box-group">
+          <h4>两客户端同微秒竞争同一版本（Topic 7）</h4>
+          <div class="hint">使用线程屏障让 Client-A 与 Client-B 同时携带当前 version 对 alice 执行扣款，观察恰好一成（200）一败（409）及主节点 happens-before 因果链：</div>
+          <div class="row">
+            <span>变动金额：</span>
+            <input id="ccas-delta" type="number" value="-600" style="width:80px" />
+            <button class="btn-primary" onclick="runConcurrentCas()">▶ 同步发起双客户端并发 CAS</button>
+          </div>
+          <div id="ccasOut" class="mono-out">点击上方按钮运行并发 CAS 实验...</div>
+        </div>
+      </div>
+
+      <!-- Tab 4: Step-by-step Migration node4 -->
+      <div id="t-mig" class="tab-pane">
+        <div class="box-group">
+          <h4>新副本 node4 分片迁移与中途宕机（Topic 5）</h4>
+          <div class="hint">node4 初始为 SYNCING 状态（不投票、拒读 503）。分 4 片写入磁盘临时区 snapshot.staging，中途强杀重启自动清理半成品，全部收齐 SHA-256 校验通过才原子生效。</div>
+          <div class="prog-bar" id="migProg">
+            <div class="prog-seg">分片 1/4</div>
+            <div class="prog-seg">分片 2/4</div>
+            <div class="prog-seg">分片 3/4</div>
+            <div class="prog-seg">分片 4/4</div>
+          </div>
+          <div id="migStatus" class="hint" style="font-weight:700;color:var(--brand)">状态：尚未开始</div>
+          <div class="row">
+            <button class="btn-primary" onclick="migStep('/api/migrate/prepare')">1. 准备主节点快照</button>
+            <button class="btn-primary" onclick="migStep('/api/migrate/chunk')">2. 发送下一片</button>
+            <button class="btn-primary" onclick="migStep('/api/migrate/commit')">3. 校验并原子提交</button>
+          </div>
+          <div class="row">
+            <button class="btn-danger" onclick="nodeOp('stop','node4')">中途强杀 node4</button>
+            <button class="btn-warn" onclick="probeNode4()">探测 node4 读余额(预期503)</button>
+            <button onclick="nodeOp('start','node4')">重启 node4(清 staging)</button>
+            <button class="btn-sm" onclick="migStep('/api/migrate/auto')">一键完整重传并提交</button>
+          </div>
+          <div id="migOut" class="mono-out" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- Tab 5: 50% Hotspot Benchmark -->
+      <div id="t-hot" class="tab-pane">
+        <div class="box-group">
+          <h4>某个 Key（hot_merchant）占据 50% 请求（Topic 6）</h4>
+          <div class="hint">实跑两部分：① 80 次 50% 热点并发线性读（对比关/开 8ms 读合并的多数派心跳 RPC 数）；② 80 笔 50% 热点混合写（自动识别热点并单 Key 限流 429，保护 40 笔普通冷账户 100% 放行）。</div>
+          <button class="btn-primary" id="btnHot" onclick="runHotspot()">▶ 运行 50% 热点压测对比</button>
+          <div id="hotOut" class="mono-out">点击按钮开始实测（约 2-3 秒）...</div>
+        </div>
+      </div>
+
+      <!-- Tab 6: Reverse Contrast Switches -->
+      <div id="t-qa" class="tab-pane">
+        <div class="hint" style="color:var(--red);font-weight:600">以下 4 个开关用于反面对比实验，直观验证“拆掉对应防线会出什么事故”——实验完毕请点底部恢复安全默认！</div>
+        <div class="sw-card" id="sw-ver">
+          <div>
+            <strong>对比 A：跳过 CAS 版本比较校验</strong><br/>
+            <span class="hint">开启后两次携过时 v1 的 CAS 均会成功，复现双扣与丢失更新</span>
+          </div>
+          <button onclick="toggleUnsafe('unsafe_skip_version_check')">切换</button>
+        </div>
+        <div class="sw-card" id="sw-read">
+          <div>
+            <strong>对比 B：跳过线性读多数派心跳确认</strong><br/>
+            <span class="hint">开启后隔离旧主、新主改余额，旧主直读内存会吐出旧余额</span>
+          </div>
+          <button onclick="toggleUnsafe('unsafe_skip_read_confirm')">切换</button>
+        </div>
+        <div class="sw-card" id="sw-q1">
+          <div>
+            <strong>对比 C：将 Quorum 从 2 改为 1</strong><br/>
+            <span class="hint">开启后隔离旧主，旧主 1 票即返 200 发生脑裂双花，愈合后已确认交易丢失</span>
+          </div>
+          <button onclick="toggleQuorum1()">切换 2 ↔ 1</button>
+        </div>
+        <div class="sw-card" id="sw-lww">
+          <div>
+            <strong>对比 D：误用物理时钟 LWW 判冲突</strong><br/>
+            <span class="hint">开启后把时钟回拨 -60s，后续所有合法新转账全报 409 被误杀</span>
+          </div>
+          <button onclick="toggleUnsafe('unsafe_use_wall_clock_lww')">切换</button>
+        </div>
+        <button class="btn-primary" onclick="restoreSafe()">✅ 一键恢复全部安全默认（Quorum=2，全部保护开启）</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let LAST_OV = null;
+let LAST_REQ = { ca: null, cb: null };
+
+function genReqId(prefix) {
+  const id = `${prefix}-${Math.random().toString(16).slice(2, 8)}`;
+  document.getElementById(`${prefix}-reqid`).value = id;
+  return id;
+}
+
+async function api(path, body) {
+  const opts = body !== undefined
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+    : { method: 'GET' };
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+function openTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function showReceipt(prefix, status, data) {
+  const el = document.getElementById(`${prefix}-receipt`);
+  el.className = 'receipt ' + (status === 200 ? (data.replayed ? 'warn' : 'ok') : 'err');
+  const lines = [`HTTP ${status} | 目标:${data.target_node || '-'} | ID:${data.request_id || '-'}`];
+  if (data.replayed) lines.push('★ 命中持久化幂等表：replayed=true（未重复扣款）');
+  if (data.acked_nodes) lines.push(`落盘确认节点 acked=${JSON.stringify(data.acked_nodes)} | log_index=${data.log_index} | term=${data.term}`);
+  if (data.from_balance !== undefined) lines.push(`转账成功：${data.from}=${data.from_balance} (v${data.from_version}), ${data.to}=${data.to_balance} (v${data.to_version})`);
+  if (data.new_balance !== undefined) lines.push(`CAS 成功：${data.account_id} ${data.old_balance} → ${data.new_balance} (v${data.version})`);
+  if (data.error) lines.push(`结果/错误：${data.error} ${data.message || data.detail || ''}`);
+  if (data.hint) lines.push(`提示：${data.hint}`);
+  el.textContent = lines.join('\n');
+}
+
+function renderClientBalances(prefix, accounts) {
+  const box = document.getElementById(`${prefix}-bals`);
+  const keys = ['alice', 'bob', 'charlie'];
+  box.innerHTML = keys.map(k => {
+    const a = accounts && accounts[k];
+    return `<div class="bal-item">
+      <div class="bal-name">${k}</div>
+      <div class="bal-val">${a ? '¥' + a.balance : '-'}</div>
+      <div class="bal-ver">${a ? 'v' + a.version : '未就绪'}</div>
+    </div>`;
+  }).join('');
+}
+
+async function refreshClient(cname) {
+  const prefix = cname === 'Client-A' ? 'ca' : 'cb';
+  const target = document.getElementById(`${prefix}-target`).value;
+  const mode = document.getElementById(`${prefix}-mode`).value;
+  const accounts = {};
+  let lastRes = null;
+  for (const aid of ['alice', 'bob', 'charlie']) {
+    const r = await api('/api/client/read', { client: cname, account_id: aid, target, mode });
+    lastRes = r;
+    if (r.status === 200 && r.data.account) accounts[aid] = r.data.account;
+  }
+  renderClientBalances(prefix, accounts);
+  if (accounts.alice) document.getElementById(`${prefix}-cas-ver`).value = accounts.alice.version;
+  if (lastRes) {
+    const el = document.getElementById(`${prefix}-receipt`);
+    el.className = 'receipt ' + (lastRes.status === 200 ? 'ok' : 'err');
+    el.textContent = lastRes.status === 200
+      ? `查询成功 HTTP 200 | 节点:${lastRes.data.target_node} | 模式:${lastRes.data.mode} | 多数派确认:${JSON.stringify(lastRes.data.confirmed_nodes || ['本地'])}`
+      : `查询被拒绝 HTTP ${lastRes.status} | ${lastRes.data.error} (节点:${lastRes.data.target_node || target})`;
+  }
+}
+
+async function doTransfer(cname, prefix, isRetry) {
+  const from = document.getElementById(`${prefix}-from`).value;
+  const to = document.getElementById(`${prefix}-to`).value;
+  const amount = parseInt(document.getElementById(`${prefix}-amt`).value, 10);
+  const target = document.getElementById(`${prefix}-target`).value;
+  let reqId = document.getElementById(`${prefix}-reqid`).value.trim();
+  if (isRetry && LAST_REQ[prefix]) {
+    reqId = LAST_REQ[prefix].request_id;
+    document.getElementById(`${prefix}-reqid`).value = reqId;
+  } else if (!reqId) {
+    reqId = genReqId(prefix);
+  }
+  LAST_REQ[prefix] = { from, to, amount, request_id: reqId };
+  const r = await api('/api/client/transfer', { client: cname, from, to, amount, request_id: reqId, target, via_sim: true });
+  showReceipt(prefix, r.status, r.data);
+  if (!isRetry && r.status === 200) genReqId(prefix);
+  await poll();
+}
+
+async function doTamperRetry(cname, prefix) {
+  const prev = LAST_REQ[prefix];
+  if (!prev) { alert('请先发起一次转账，再点击「同ID篡改金额」测试！'); return; }
+  const target = document.getElementById(`${prefix}-target`).value;
+  const r = await api('/api/client/transfer', {
+    client: cname, from: prev.from, to: prev.to, amount: prev.amount + 100,
+    request_id: prev.request_id, target, via_sim: true
+  });
+  showReceipt(prefix, r.status, r.data);
+  await poll();
+}
+
+async function doCas(cname, prefix) {
+  const account_id = document.getElementById(`${prefix}-cas-acct`).value;
+  const expected_version = parseInt(document.getElementById(`${prefix}-cas-ver`).value, 10);
+  const delta = parseInt(document.getElementById(`${prefix}-cas-delta`).value, 10);
+  const target = document.getElementById(`${prefix}-target`).value;
+  const r = await api('/api/client/cas', { client: cname, account_id, expected_version, delta, target, via_sim: true });
+  showReceipt(prefix, r.status, r.data);
+  await poll();
+}
+
+async function nodeOp(action, nid) {
+  if (action === 'isolate') await api('/api/fault/isolate', { node: nid });
+  else if (action === 'heal') await api('/api/fault/reset', {});
+  else await api(`/api/cluster/${action}`, { node: nid });
+  await poll();
+}
+
+async function restartAllVoters() {
+  document.getElementById('restartOut').textContent = '正在硬杀 node1/node2/node3 并重启恢复...';
+  const r = await api('/api/cluster/restart-all', {});
+  document.getElementById('restartOut').textContent = r.data.message || JSON.stringify(r.data);
+  await poll();
+}
+
+async function armFault(kind) {
+  await api('/api/fault/arm', { kind });
+  const box = document.getElementById('faultOut');
+  box.style.display = 'block';
+  const labels = {
+    dup3: '已武装【重复投递 3 份】：现在请从左侧任意客户端发起 1 笔转账，随后切换到「消息怎么走」查看第 1/3 ~ 3/3 份送达记录！',
+    drop_response: '已武装【写盘后丢弃响应】：现在请发起 1 笔转账（将看到断连 504），再点「重发原请求(同ID)」验证幂等！',
+    delay10: '已武装【CAS 延迟 10 秒】：下一次 CAS 请求将被扣住 10 秒！'
+  };
+  box.textContent = labels[kind];
+  await poll();
+}
+
+async function runDelay10Demo() {
+  const box = document.getElementById('faultOut');
+  box.style.display = 'block';
+  box.textContent = '正在运行 10 秒延迟乱序实验：Client-A 已被扣住 10 秒，Client-B 正在抢先提交，请稍候 10 秒...';
+  const r = await api('/api/experiment/delay10', {});
+  box.textContent = JSON.stringify(r.data, null, 2);
+  await poll();
+}
+
+async function setClock(forceVal) {
+  const node = document.getElementById('clk-node').value;
+  const offset = forceVal !== undefined ? forceVal : parseFloat(document.getElementById('clk-off').value);
+  await api('/api/fault/clock', { node, offset });
+  await poll();
+}
+
+async function resetFaults() { await api('/api/fault/reset', {}); await poll(); }
+async function clearMsgs() { await api('/api/fault/clear-messages', {}); await poll(); }
+
+async function resetCluster() {
+  if (!confirm('确认一键复位全部副本数据与故障规则吗？')) return;
+  await api('/api/cluster/reset', {});
+  genReqId('ca'); genReqId('cb');
+  await poll();
+}
+
+async function loadTrace() {
+  const box = document.getElementById('traceBox');
+  box.style.display = 'block';
+  const r = await api('/api/trace');
+  const lines = (r.data.events || []).slice(-12).map(e =>
+    `L=${e.lamport} | term=${e.term} idx=${e.index} | ${e.action} (${e.outcome}) | req=${e.request_id || '-'} | caused_by=${e.caused_by || '-'}`
+  );
+  box.textContent = `主节点 ${r.data.node} 最近 Happens-Before 事件链：\n` + lines.join('\n');
+}
+
+async function runConcurrentCas() {
+  const out = document.getElementById('ccasOut');
+  out.textContent = 'Client-A 与 Client-B 正在同微秒并发执行 CAS...';
+  const delta = parseInt(document.getElementById('ccas-delta').value, 10);
+  const r = await api('/api/experiment/concurrent-cas', { delta });
+  const d = r.data;
+  const lines = [
+    `主节点：${d.leader} | 初始 alice=¥${d.before.balance} (v${d.before.version}) | 并发变动=${d.delta}`,
+    ...d.results.map(x => `  -> ${x.client}: HTTP ${x.code} | ${x.data.ok ? `成功 ¥${x.data.new_balance} (v${x.data.version}, idx=${x.data.log_index}, L=${x.data.lamport})` : `拒绝 ${x.data.error} (actual_v=${x.data.actual_version}, idx=${x.data.log_index}, L=${x.data.lamport})`}`),
+    '\nHappens-Before 因果轨迹：',
+    ...(d.trace || []).map(e => `  L=${e.lamport} | idx=${e.index} | ${e.action} | req=${e.request_id || '-'} | ${e.outcome} (caused_by=${e.caused_by || '-'})`)
+  ];
+  out.textContent = lines.join('\n');
+  await poll();
+}
+
+async function migStep(path) {
+  const r = await api(path, {});
+  const out = document.getElementById('migOut');
+  out.style.display = 'block';
+  out.textContent = JSON.stringify(r.data, null, 2);
+  await poll();
+}
+
+async function probeNode4() {
+  const r = await api('/api/client/read', { client: 'Client-A', account_id: 'alice', target: 'node4', mode: 'local' });
+  const out = document.getElementById('migOut');
+  out.style.display = 'block';
+  out.textContent = `探测直读 node4 -> HTTP ${r.status}: ${JSON.stringify(r.data, null, 2)}`;
+}
+
+async function runHotspot() {
+  const btn = document.getElementById('btnHot');
+  const out = document.getElementById('hotOut');
+  btn.disabled = true;
+  out.textContent = '正在执行 80 次 50% 热点并发线性读对比 + 80 笔 50% 热点混合写隔离压测...';
+  try {
+    const r = await api('/api/experiment/hotspot', {});
+    const d = r.data;
+    out.textContent = [
+      '【一、50% 热点并发线性读对比（80 次读，严格线性一致）】',
+      `  关闭读合并：多数派确认 RPC = ${d.read_no_coalesce.confirm_rpcs} 次 | 吞吐 ${d.read_no_coalesce.rps} rps | 均耗时 ${d.read_no_coalesce.avg_ms} ms`,
+      `  开启读合并：多数派确认 RPC = ${d.read_with_coalesce.confirm_rpcs} 次 (下降 ${d.rpc_saved_pct}%!) | 吞吐 ${d.read_with_coalesce.rps} rps | 均耗时 ${d.read_with_coalesce.avg_ms} ms`,
+      '',
+      '【二、50% 热点写突刺保护（40 笔热点写 + 40 笔普通冷账户写）】',
+      `  自动识别热点 Key：${JSON.stringify(d.write_test.detected_hot)}`,
+      `  热点账户 hot_merchant：放行 ${d.write_test.hot_ok} 笔，单 Key 限流(429) ${d.write_test.hot_429} 笔`,
+      `  普通冷账户 u0~u5：放行 ${d.write_test.cold_ok}/40 笔，误限流 ${d.write_test.cold_429} 笔（100% 保护！）`,
+      `  全行总余额守恒：${d.conserved ? '通过 ✓' : '失败 ✗'} (总额 ¥${d.total_balance})`
+    ].join('\n');
+  } finally {
+    btn.disabled = false;
+    await poll();
+  }
+}
+
+async function toggleUnsafe(key) {
+  const cur = LAST_OV && LAST_OV.unsafe ? !!LAST_OV.unsafe[key] : false;
+  await api('/api/config/unsafe', { [key]: !cur });
+  await poll();
+}
+
+async function toggleQuorum1() {
+  const curQ = LAST_OV && LAST_OV.unsafe ? LAST_OV.unsafe.quorum_override : 2;
+  await api('/api/config/unsafe', { quorum: curQ === 1 ? 2 : 1 });
+  await poll();
+}
+
+async function restoreSafe() {
+  await api('/api/config/unsafe', {
+    unsafe_skip_version_check: false,
+    unsafe_skip_read_confirm: false,
+    unsafe_use_wall_clock_lww: false,
+    quorum: 2,
+  });
+  await api('/api/fault/reset', {});
+  await poll();
+}
+
+function renderOverview(ov) {
+  LAST_OV = ov;
+  document.getElementById('modePill').textContent = ov.mode === 'docker' ? 'Docker 多容器模式' : '本地 5 进程模式';
+
+  const cp = document.getElementById('consPill');
+  if (ov.conservation.split_brain) {
+    cp.className = 'pill pill-bad';
+    cp.textContent = `⚠ 脑裂分叉！检测到 ${ov.conservation.leader_count} 个 Leader 且副本余额不一致`;
+  } else if (ov.conservation.safe_partition) {
+    cp.className = 'pill pill-ok';
+    cp.textContent = `分区保护生效（旧主拒写 503 · 余额一致: ¥${ov.conservation.total_balance}）✓`;
+  } else if (ov.conservation.catching_up) {
+    cp.className = 'pill pill-mode';
+    cp.textContent = `副本重启追平日志中...（已提交总额: ¥${ov.conservation.total_balance}）`;
+  } else if (ov.conservation.ok) {
+    cp.className = 'pill pill-ok';
+    cp.textContent = `3核心副本一致且总额守恒: ¥${ov.conservation.total_balance} ✓`;
+  } else {
+    cp.className = 'pill pill-bad';
+    cp.textContent = `⚠ 检测到总额不一致: ${JSON.stringify(ov.conservation.per_node)}`;
+  }
+
+  const parts = ov.sim.partitions || [];
+  const armed = ov.sim.armed_rules || {};
+  const armedCnt = (armed.duplicate||[]).length + (armed.delay||[]).length + (armed.drop_response||[]).length;
+  const fb = document.getElementById('faultBanner');
+  if (parts.length > 0 || armedCnt > 0) {
+    fb.style.display = 'inline-flex';
+    fb.textContent = `故障激活：分区 ${parts.length} | 武装规则 ${armedCnt}`;
+  } else {
+    fb.style.display = 'none';
+  }
+
+  // Render 4 Replica Cards
+  const row = document.getElementById('replicaRow');
+  row.innerHTML = ['node1', 'node2', 'node3', 'node4'].map(nid => {
+    const n = ov.nodes[nid];
+    const isNew = nid === 'node4';
+    const cls = !n.alive ? 'down' : (n.role === 'LEADER' ? 'leader' : (n.role === 'SYNCING' ? 'syncing' : ''));
+    const bcls = !n.alive ? 'b-down' : (n.role === 'LEADER' ? 'b-leader' : (n.role === 'SYNCING' ? 'b-syncing' : 'b-follower'));
+    const ac = n.accounts || {};
+    const balLine = !n.alive ? '进程/容器已停止（磁盘 WAL 保留）'
+      : (n.role === 'SYNCING' ? `同步中（拒绝外部读 503）${n.cleaned_incomplete_staging ? ' · 已自动清理残缺 staging' : ''}`
+        : `alice:¥${ac.alice?ac.alice.balance:'-'} (v${ac.alice?ac.alice.version:'-'}) | bob:¥${ac.bob?ac.bob.balance:'-'} | charlie:¥${ac.charlie?ac.charlie.balance:'-'} | 总额:¥${n.total_balance}`);
+    const skewBadge = n.alive && n.wall_offset ? `<span class="skew-tag">${n.wall_offset}s</span>` : '';
+    const isIso = parts.some(p => (p.group_a||[]).includes(nid));
+    return `<div class="rcard ${cls}">
+      <div class="rcard-top">
+        <span class="rname">${nid} <span class="rport">:${n.port}${isNew ? ' 迁入新副本' : ''}</span></span>
+        <span class="badge ${bcls}">${n.alive ? n.role : 'DOWN 宕机'}</span>
+      </div>
+      <div class="rmeta">
+        <span>Term:${n.alive ? n.term : '-'}</span>
+        <span>Commit:${n.alive ? n.commit_index + '/' + n.last_index : '-'}</span>
+        <span>Quorum:${n.alive ? n.quorum : '-'}</span>
+        <span>时钟:${n.alive ? n.wall_clock_str : '-'} ${skewBadge}</span>
+      </div>
+      <div class="rbal">${balLine}</div>
+      <div class="rbtns">
+        ${n.alive
+          ? `<button class="btn-sm btn-danger" onclick="nodeOp('stop','${nid}')">停机</button>`
+          : `<button class="btn-sm btn-primary" onclick="nodeOp('start','${nid}')">启动</button>`}
+        ${isIso
+          ? `<button class="btn-sm btn-primary" onclick="nodeOp('heal','${nid}')">接通网络</button>`
+          : `<button class="btn-sm btn-warn" onclick="nodeOp('isolate','${nid}')">双向隔离</button>`}
+      </div>
+    </div>`;
+  }).join('');
+
+  // Auto-sync client displays when target='auto' or alive
+  const leaderId = (ov.leaders && ov.leaders[0]) || 'node1';
+  for (const [prefix, def] of [['ca', leaderId], ['cb', leaderId]]) {
+    const tgt = document.getElementById(`${prefix}-target`).value;
+    const nodeKey = tgt === 'auto' ? def : tgt;
+    const nodeObj = ov.nodes[nodeKey];
+    if (nodeObj && nodeObj.alive && nodeObj.ready) {
+      renderClientBalances(prefix, nodeObj.accounts);
+    }
+  }
+
+  // Messages queue
+  const msgs = (ov.sim.recent_messages || []).slice().reverse();
+  document.getElementById('msgBadge').textContent = msgs.length ? `(${msgs.length})` : '';
+  document.getElementById('msgList').innerHTML = msgs.length ? msgs.map(m => `
+    <div class="msg-row f-${m.fault}">
+      <div class="msg-top">
+        <span>#${m.seq} ${m.src} → ${m.dst} · ${m.kind} ${m.copy_label ? '[' + m.copy_label + ']' : ''}</span>
+        <span>${m.outcome}</span>
+      </div>
+      <div class="msg-sub">${m.sent_at} → ${m.delivered_at} (+${m.delay_ms}ms) | ${m.summary}</div>
+    </div>
+  `).join('') : '<div class="hint">暂无关键消息流水，请从左侧发起转账或触发故障...</div>';
+
+  // Migration progress bar
+  const mig = ov.migration || {};
+  const segs = document.querySelectorAll('#migProg .prog-seg');
+  segs.forEach((s, i) => s.classList.toggle('done', i < (mig.sent_chunks || 0)));
+  document.getElementById('migStatus').textContent = `状态：${mig.status || 'IDLE'} · ${mig.last_message || ''}`;
+
+  // Unsafe switch highlights
+  const u = ov.unsafe || {};
+  const qh = document.getElementById('quorumHint');
+  if (qh) qh.textContent = `金额单位：元(整型) · 写入经 Raft Quorum=${u.quorum_override || 2}`;
+  document.getElementById('sw-ver').classList.toggle('on', !!u.unsafe_skip_version_check);
+  document.getElementById('sw-read').classList.toggle('on', !!u.unsafe_skip_read_confirm);
+  document.getElementById('sw-q1').classList.toggle('on', u.quorum_override === 1);
+  document.getElementById('sw-lww').classList.toggle('on', !!u.unsafe_use_wall_clock_lww);
+}
+
+async function poll() {
+  try {
+    const r = await api('/api/overview');
+    if (r.status === 200 && r.data.ok) renderOverview(r.data);
+  } catch (e) {}
+}
+
+genReqId('ca');
+genReqId('cb');
+poll();
+setInterval(poll, 1000);
+</script>
+</body>
+</html>
